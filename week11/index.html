@@ -147,10 +147,12 @@
       gl.uniformMatrix4fv(uMVP, false, mvp);
       gl.uniformMatrix4fv(uModel, false, model);
 
-      // TODO(student): move the point light and tune shininess.
-      gl.uniform3f(uLightPos, 1.6, 1.0, 1.6);
+      gl.uniform3f(uLightPos, -1.5, 1.2, 2.0);
       gl.uniform3f(uViewPos, 0, 0, viewDist);
-      gl.uniform1f(uShininess, 32.0);
+      // Raising shininess from 32 to 64 makes the highlight smaller and sharper.
+      // Lowering it to 8 spreads it into a broad, soft sheen. A higher exponent
+      // makes pow(dot(N, H), shininess) fall off faster as N turns away from H.
+      gl.uniform1f(uShininess, 64.0);
 
       gl.clearColor(0.10, 0.12, 0.16, 1.0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
