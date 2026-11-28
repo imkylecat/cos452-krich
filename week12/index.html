@@ -5,7 +5,7 @@
   <title>Week 12 Starter -- Animation & Interaction</title>
   <style>
     html, body { height: 100%; margin: 0; }
-    canvas { width: 100%; height: 100%; display: block; }
+    canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   </style>
 </head>
 <body>
@@ -116,34 +116,40 @@
 
     // ---- interaction state ----
     let angleX = 0.4, angleY = 0.6;
+    let last = 0, autoSpin = true;
+    let dragging = false, lastX = 0, lastY = 0;
 
-    // TODO(student) (b): keyboard control. Record which keys are held: keydown
-    // sets the key to true, keyup sets it to false. Do NOT move the cube in the
-    // handler; the frame loop polls the keys. Listen on window, or add
-    // tabindex="0" to the canvas so it can take keyboard focus, and call
-    // e.preventDefault() for the keys you use so arrow keys and space do not
-    // scroll the page.
+    const keys = {};
+    const usedKeys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "];
+    addEventListener("keydown", (e) => {
+      if (usedKeys.includes(e.key)) e.preventDefault();
+      if (e.key === " " && !e.repeat) autoSpin = !autoSpin;
+      keys[e.key] = true;
+    });
+    addEventListener("keyup", (e) => { keys[e.key] = false; });
 
-    // TODO(student) (c): pointer drag. On pointerdown, start dragging, remember
-    // the pointer position, and call canvas.setPointerCapture(e.pointerId). On
-    // pointermove, while dragging, add the change in x and y (times a small
-    // factor) to angleY and angleX. On pointerup, stop dragging. Add
-    // touch-action: none to the canvas CSS so touch drags do not scroll.
-
-    // TODO(student) (d): pause toggle. Add a checkbox or use the spacebar to
-    // turn the auto-spin below on and off. Pause only the auto-spin, not the
-    // frame loop: keys and drag must still work while paused, and the cube
-    // must not jump when the spin resumes.
+    canvas.addEventListener("pointerdown", (e) => {
+      dragging = true; lastX = e.clientX; lastY = e.clientY;
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      angleY += (e.clientX - lastX) * 0.01;
+      angleX += (e.clientY - lastY) * 0.01;
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    canvas.addEventListener("pointerup", () => { dragging = false; });
 
     function frame(t) {
-      // TODO(student) (a): this spin adds a fixed amount PER FRAME, so it runs
-      // twice as fast on a 120 Hz display as on a 60 Hz one. Compute dt in
-      // seconds from t and the previous frame's timestamp (dt = 0 on the first
-      // frame), then scale every per-frame change by it, for example
-      // angleY += 0.5 * dt (radians per second).
-      angleY += 0.01;
+      const dt = last ? (t - last) / 1000 : 0;
+      last = t;
 
-      // TODO(student) (b): poll the held keys here and rotate by a rate times dt.
+      if (autoSpin) angleY += 0.5 * dt;
+
+      if (keys["ArrowLeft"])  angleY -= 1.5 * dt;
+      if (keys["ArrowRight"]) angleY += 1.5 * dt;
+      if (keys["ArrowUp"])    angleX -= 1.5 * dt;
+      if (keys["ArrowDown"])  angleX += 1.5 * dt;
 
       const dpr = window.devicePixelRatio || 1;
       const w = Math.round(canvas.clientWidth * dpr);
