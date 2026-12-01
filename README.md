@@ -39,3 +39,6 @@ Adds a Blinn-Phong specular highlight from a point light with distance attenuati
 
 **[Week 12: Animation & Interaction](https://imkylecat.github.io/cos452-krich/week12/)**
 Rotates the cube with arrow keys and mouse or touch drag, with delta time motion and a spacebar pause.
+
+**[Week 13: Blending & Transparency](https://imkylecat.github.io/cos452-krich/week13/)**
+Blends overlapping translucent quads and spins a see-through cube around an opaque one.
