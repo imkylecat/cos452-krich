@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Capstone -- Solar System</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: #05050d;
+      }
+
+      canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="gl-canvas"></canvas>
+    <script>
+      const canvas = document.getElementById("gl-canvas");
+      const gl = canvas.getContext("webgl2");
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.clearColor(0.02, 0.02, 0.05, 1.0);
+
+      window.onresize = () => {
+        canvas.width = canvas.clientWidth * devicePixelRatio;
+        canvas.height = canvas.clientHeight * devicePixelRatio;
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      };
+      window.onresize();
+    </script>
+  </body>
+</html>
