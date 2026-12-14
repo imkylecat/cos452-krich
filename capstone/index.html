@@ -24,6 +24,62 @@
     <script>
       const canvas = document.getElementById("gl-canvas");
       const gl = canvas.getContext("webgl2");
+      const RADIANS_PER_DEGREE = Math.PI / 180;
+      function translation(x, y, z) {
+        return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
+      }
+
+      function scaling(scale) {
+        return new Float32Array([scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, 1]);
+      }
+
+      function rotationX(angle) {
+        const cosine = Math.cos(angle);
+        const sine = Math.sin(angle);
+
+        return new Float32Array([1, 0, 0, 0, 0, cosine, sine, 0, 0, -sine, cosine, 0, 0, 0, 0, 1]);
+      }
+
+      function rotationZ(angle) {
+        const cosine = Math.cos(angle);
+        const sine = Math.sin(angle);
+
+        return new Float32Array([cosine, sine, 0, 0, -sine, cosine, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+      }
+
+      function multiply(...matrices) {
+        return matrices.reduce((left, right) => {
+          const result = new Float32Array(16);
+
+          for (let column = 0; column < 4; column++) {
+            for (let row = 0; row < 4; row++) {
+              let sum = 0;
+
+              for (let index = 0; index < 4; index++) {
+                sum += left[index * 4 + row] * right[column * 4 + index];
+              }
+
+              result[column * 4 + row] = sum;
+            }
+          }
+
+          return result;
+        });
+      }
+
+      function perspective(fieldOfView, aspect, near, far) {
+        const focalLength = 1 / Math.tan(fieldOfView / 2);
+        const matrix = new Float32Array(16);
+
+        matrix[0] = focalLength / aspect;
+        matrix[5] = focalLength;
+        matrix[10] = (far + near) / (near - far);
+        matrix[11] = -1;
+        matrix[14] = (2 * far * near) / (near - far);
+
+        return matrix;
+      }
+
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.clearColor(0.02, 0.02, 0.05, 1.0);
