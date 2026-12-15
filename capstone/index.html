@@ -25,6 +25,45 @@
       const canvas = document.getElementById("gl-canvas");
       const gl = canvas.getContext("webgl2");
       const RADIANS_PER_DEGREE = Math.PI / 180;
+      const KINDS = ["SUN"];
+      const header = [
+        "#version 300 es",
+        "precision highp float;",
+        "precision highp int;",
+        ...KINDS.map((kind, index) => `#define ${kind} ${index}`),
+      ].join("\n");
+      const vertexSource = `
+        layout(location = 0) in vec3 a_position;
+        layout(location = 1) in vec2 a_uv;
+        uniform mat4 u_projection;
+        uniform mat4 u_modelView;
+        uniform int u_kind;
+        out vec3 v_normal;
+        out vec3 v_viewPosition;
+        out vec2 v_uv;
+
+        void main() {
+          v_viewPosition = (u_modelView * vec4(a_position, 1.0)).xyz;
+          v_normal = mat3(u_modelView) * a_position;
+          v_uv = a_uv;
+          gl_Position = u_projection * vec4(v_viewPosition, 1.0);
+        }`;
+      const fragmentSource = `
+        in vec3 v_normal;
+        in vec3 v_viewPosition;
+        in vec2 v_uv;
+        uniform sampler2D u_day;
+        uniform int u_kind;
+        out vec4 outColor;
+
+        void main() {
+          vec3 normal = normalize(v_normal);
+          vec3 toCamera = normalize(-v_viewPosition);
+          float facingCamera = max(dot(normal, toCamera), 0.0);
+          vec4 surface = texture(u_day, v_uv);
+          outColor = vec4(surface.rgb * (0.4 + 0.8 * sqrt(facingCamera)), 1.0);
+        }`;
+
       function translation(x, y, z) {
         return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
       }
@@ -137,6 +176,22 @@
 
         return [radius * Math.cos(around), radius * Math.sin(around), Math.cos(t * Math.PI), s, t];
       });
+      const sunTexture = loadTexture("sun.jpg");
+      const program = gl.createProgram();
+      const uniform = (name) => gl.getUniformLocation(program, name);
+      for (const [type, source] of [
+        [gl.VERTEX_SHADER, vertexSource],
+        [gl.FRAGMENT_SHADER, fragmentSource],
+      ]) {
+        const shader = gl.createShader(type);
+
+        gl.shaderSource(shader, header + source);
+        gl.compileShader(shader);
+        gl.attachShader(program, shader);
+      }
+
+      gl.linkProgram(program);
+      gl.useProgram(program);
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.clearColor(0.02, 0.02, 0.05, 1.0);
@@ -145,9 +200,34 @@
         canvas.width = canvas.clientWidth * devicePixelRatio;
         canvas.height = canvas.clientHeight * devicePixelRatio;
         gl.viewport(0, 0, canvas.width, canvas.height);
-        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       };
       window.onresize();
+
+      function draw(kind, shape, modelView, texture, atmosphere = [0, 0, 0]) {
+        gl.uniform1i(uniform("u_kind"), KINDS.indexOf(kind));
+        gl.uniformMatrix4fv(uniform("u_modelView"), false, modelView);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.bindVertexArray(shape.vertexArray);
+        gl.drawArrays(shape.mode, 0, shape.count);
+      }
+
+      function frame(time) {
+        const aspect = canvas.width / canvas.height;
+        const fieldOfView = 2 * Math.atan(Math.tan(25 * RADIANS_PER_DEGREE) / Math.min(aspect, 1));
+        const distance = 4;
+
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.uniformMatrix4fv(
+          uniform("u_projection"),
+          false,
+          perspective(fieldOfView, aspect, distance * 0.05, distance + 100),
+        );
+        draw("SUN", sphere, translation(0, 0, -distance), sunTexture);
+
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
     </script>
   </body>
 </html>
