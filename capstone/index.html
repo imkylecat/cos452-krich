@@ -244,6 +244,23 @@
           orbit: [0, 0, 0, 0, 0, 0, 1],
         },
         {
+          name: "Mercury",
+          kind: "PLANET",
+          radiusKilometers: 2439.7,
+          pole: [281.01, 61.41],
+          spin: [329.5988, 6.1385108],
+          orbit: [0.3871, 0.2056, 7.005, 48.33, 77.46, 252.25, 0.24085],
+        },
+        {
+          name: "Venus",
+          kind: "PLANET",
+          radiusKilometers: 6051.8,
+          pole: [272.76, 67.16],
+          spin: [160.2, -1.4813688],
+          orbit: [0.72333, 0.0068, 3.395, 76.68, 131.53, 181.98, 0.6152],
+          atmosphere: [0.45, 0.38, 0.25],
+        },
+        {
           name: "Earth",
           kind: "PLANET",
           radiusKilometers: 6371.0,
@@ -253,12 +270,67 @@
           atmosphere: [0.25, 0.45, 0.8],
           file: "earth_day.jpg",
         },
+        {
+          name: "Mars",
+          kind: "PLANET",
+          radiusKilometers: 3389.5,
+          pole: [317.681, 52.887],
+          spin: [176.63, 350.89198226],
+          orbit: [1.52368, 0.0934, 1.85, 49.56, 336.04, 355.45, 1.88085],
+          atmosphere: [0.2, 0.12, 0.08],
+        },
+        {
+          name: "Jupiter",
+          kind: "PLANET",
+          radiusKilometers: 69911,
+          pole: [268.057, 64.495],
+          spin: [284.95, 870.536],
+          orbit: [5.2026, 0.0484, 1.303, 100.46, 14.75, 34.4, 11.8626],
+          atmosphere: [0.2, 0.17, 0.13],
+        },
+        {
+          name: "Saturn",
+          kind: "PLANET",
+          radiusKilometers: 58232,
+          pole: [40.589, 83.537],
+          spin: [38.9, 810.7939024],
+          orbit: [9.55491, 0.0539, 2.489, 113.67, 92.43, 49.94, 29.4475],
+          atmosphere: [0.2, 0.18, 0.14],
+        },
+        {
+          name: "Uranus",
+          kind: "PLANET",
+          radiusKilometers: 25362,
+          pole: [257.311, -15.175],
+          spin: [203.81, -501.1600928],
+          orbit: [19.2184, 0.0473, 0.773, 74.02, 170.96, 313.23, 84.0168],
+          atmosphere: [0.2, 0.32, 0.38],
+        },
+        {
+          name: "Neptune",
+          kind: "PLANET",
+          radiusKilometers: 24622,
+          pole: [299.36, 43.46],
+          spin: [253.18, 536.3128492],
+          orbit: [30.1104, 0.0086, 1.77, 131.78, 44.97, 304.88, 164.791],
+          atmosphere: [0.14, 0.22, 0.4],
+        },
+        {
+          name: "Moon",
+          kind: "PLANET",
+          radiusKilometers: 1737.4,
+          pole: [269.9949, 66.5392],
+          spin: [38.3213, 13.17635815],
+          orbit: [0.0025696, 0.0549, 5.145, 125.08, 83.35, 218.32, 0.0748016, -19.341, 40.69],
+        },
       ].map((body) => ({
         ...body,
         radius: body.radiusKilometers / KILOMETERS_PER_ASTRONOMICAL_UNIT,
         texture: loadTexture(body.file ?? body.name.toLowerCase() + ".jpg"),
       }));
       const sun = bodies[0];
+      const earth = bodies[3];
+      const moon = bodies[9];
       const sphere = grid(64, 64, (s, t) => {
         const around = s * 2 * Math.PI;
         const radius = -Math.sin(t * Math.PI);
@@ -315,6 +387,8 @@
         for (const body of bodies) {
           body.position = orbitPosition(body.orbit, days / DAYS_PER_YEAR);
         }
+
+        moon.position = moon.position.map((value, axis) => value + earth.position[axis]);
 
         const aspect = canvas.width / canvas.height;
         const fieldOfView = 2 * Math.atan(Math.tan(25 * RADIANS_PER_DEGREE) / Math.min(aspect, 1));
