@@ -30,7 +30,7 @@
       const DAYS_PER_YEAR = 365.25;
       const KILOMETERS_PER_ASTRONOMICAL_UNIT = 149597870.7;
       const EARTH_AXIAL_TILT = 23.4393;
-      const KINDS = ["SUN", "PLANET"];
+      const KINDS = ["SUN", "PLANET", "EARTH", "CLOUDS"];
       const header = [
         "#version 300 es",
         "precision highp float;",
@@ -58,6 +58,7 @@
         in vec3 v_viewPosition;
         in vec2 v_uv;
         uniform sampler2D u_day;
+        uniform sampler2D u_night;
         uniform vec3 u_lightPosition;
         uniform vec3 u_atmosphere;
         uniform int u_kind;
@@ -67,6 +68,7 @@
           vec3 normal = normalize(v_normal);
           vec3 toCamera = normalize(-v_viewPosition);
           vec3 toLight = normalize(u_lightPosition - v_viewPosition);
+          vec3 halfway = normalize(toLight + toCamera);
           float facingLight = dot(normal, toLight);
           float facingCamera = max(dot(normal, toCamera), 0.0);
           float diffuse = max(facingLight, 0.0);
@@ -78,6 +80,14 @@
             outColor = vec4(surface.rgb * (0.4 + 0.8 * sqrt(facingCamera)), 1.0);
           } else if (u_kind == PLANET) {
             outColor = vec4(color, 1.0);
+          } else if (u_kind == EARTH) {
+            vec3 night = texture(u_night, v_uv).rgb * (1.0 - smoothstep(-0.1, 0.15, facingLight));
+            float ocean = smoothstep(0.03, 0.12, surface.b - surface.r);
+            float glint = ocean * diffuse * pow(max(dot(normal, halfway), 0.0), 150.0);
+
+            outColor = vec4(color + night + glint * vec3(0.7, 0.65, 0.6), 1.0);
+          } else if (u_kind == CLOUDS) {
+            outColor = vec4(vec3(diffuse), 1.0) * surface.r;
           }
         }`;
 
@@ -262,7 +272,7 @@
         },
         {
           name: "Earth",
-          kind: "PLANET",
+          kind: "EARTH",
           radiusKilometers: 6371.0,
           pole: [0, 90],
           spin: [190.147, 360.9856235],
@@ -337,6 +347,7 @@
 
         return [radius * Math.cos(around), radius * Math.sin(around), Math.cos(t * Math.PI), s, t];
       });
+      const clouds = loadTexture("earth_clouds.jpg");
       const program = gl.createProgram();
       const uniform = (name) => gl.getUniformLocation(program, name);
       let focus = sun;
@@ -359,8 +370,14 @@
 
       gl.linkProgram(program);
       gl.useProgram(program);
+      gl.uniform1i(uniform("u_night"), 1);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, loadTexture("earth_night.jpg"));
+      gl.activeTexture(gl.TEXTURE0);
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.clearColor(0.02, 0.02, 0.05, 1.0);
 
       window.onresize = () => {
@@ -423,6 +440,10 @@
         for (const body of bodies) {
           draw(body.kind, sphere, place(body), body.texture, body.atmosphere);
         }
+
+        gl.depthMask(false);
+        draw("CLOUDS", sphere, place(earth, 1.006), clouds);
+        gl.depthMask(true);
 
         requestAnimationFrame(frame);
       }
