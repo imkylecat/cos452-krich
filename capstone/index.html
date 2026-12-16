@@ -30,7 +30,7 @@
       const DAYS_PER_YEAR = 365.25;
       const KILOMETERS_PER_ASTRONOMICAL_UNIT = 149597870.7;
       const EARTH_AXIAL_TILT = 23.4393;
-      const KINDS = ["SUN", "PLANET", "EARTH", "CLOUDS"];
+      const KINDS = ["SUN", "PLANET", "EARTH", "CLOUDS", "RING"];
       const header = [
         "#version 300 es",
         "precision highp float;",
@@ -59,13 +59,14 @@
         in vec2 v_uv;
         uniform sampler2D u_day;
         uniform sampler2D u_night;
+        uniform mat4 u_modelView;
         uniform vec3 u_lightPosition;
         uniform vec3 u_atmosphere;
         uniform int u_kind;
         out vec4 outColor;
 
         void main() {
-          vec3 normal = normalize(v_normal);
+          vec3 normal = normalize(u_kind == RING ? u_modelView[2].xyz : v_normal);
           vec3 toCamera = normalize(-v_viewPosition);
           vec3 toLight = normalize(u_lightPosition - v_viewPosition);
           vec3 halfway = normalize(toLight + toCamera);
@@ -88,6 +89,14 @@
             outColor = vec4(color + night + glint * vec3(0.7, 0.65, 0.6), 1.0);
           } else if (u_kind == CLOUDS) {
             outColor = vec4(vec3(diffuse), 1.0) * surface.r;
+          } else if (u_kind == RING) {
+            vec3 toCenter = u_modelView[3].xyz - v_viewPosition;
+            float along = dot(toCenter, toLight);
+            bool inShadow =
+              along > 0.0 && length(toCenter - along * toLight) < length(u_modelView[0].xyz);
+            float light = (0.3 + 0.7 * sqrt(abs(facingLight))) * (inShadow ? 0.08 : 1.0);
+
+            outColor = vec4(surface.rgb * light, 1.0) * surface.a;
           }
         }`;
 
@@ -340,6 +349,7 @@
       }));
       const sun = bodies[0];
       const earth = bodies[3];
+      const saturn = bodies[6];
       const moon = bodies[9];
       const sphere = grid(64, 64, (s, t) => {
         const around = s * 2 * Math.PI;
@@ -347,7 +357,14 @@
 
         return [radius * Math.cos(around), radius * Math.sin(around), Math.cos(t * Math.PI), s, t];
       });
+      const ring = grid(128, 1, (s, t) => {
+        const around = s * 2 * Math.PI;
+        const radius = (74500 + (140220 - 74500) * t) / saturn.radiusKilometers;
+
+        return [radius * Math.cos(around), radius * Math.sin(around), 0, t, 0.5];
+      });
       const clouds = loadTexture("earth_clouds.jpg");
+      const ringTexture = loadTexture("saturn_ring_alpha.png");
       const program = gl.createProgram();
       const uniform = (name) => gl.getUniformLocation(program, name);
       let focus = sun;
@@ -443,6 +460,7 @@
 
         gl.depthMask(false);
         draw("CLOUDS", sphere, place(earth, 1.006), clouds);
+        draw("RING", ring, place(saturn), ringTexture);
         gl.depthMask(true);
 
         requestAnimationFrame(frame);
