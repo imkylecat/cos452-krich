@@ -42,3 +42,8 @@ Rotates the cube with arrow keys and mouse or touch drag, with delta time motion
 
 **[Week 13: Blending & Transparency](https://imkylecat.github.io/cos452-krich/week13/)**
 Blends overlapping translucent quads and spins a see-through cube around an opaque one.
+
+## Capstone
+
+**[Solar System](https://imkylecat.github.io/cos452-krich/capstone/)**
+A true scale, textured and lit solar system you can fly through, with the real positions of every planet today. ([README](capstone/README.md))
