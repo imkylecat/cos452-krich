@@ -17,19 +17,75 @@
         display: block;
         touch-action: none;
       }
+
+      .hud {
+        position: fixed;
+        left: 16px;
+        right: 16px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        color: #6b6f85;
+        font-size: 13px;
+        font-family: system-ui, sans-serif;
+        text-transform: uppercase;
+        pointer-events: none;
+      }
+
+      #top {
+        top: 12px;
+      }
+
+      #date {
+        font-variant-numeric: tabular-nums;
+      }
+
+      .hud button {
+        pointer-events: auto;
+        font: inherit;
+        text-transform: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        padding: 0;
+        cursor: pointer;
+      }
+
+      .hud button:hover,
+      .hud button.active {
+        color: #e6e8f0;
+      }
     </style>
   </head>
   <body>
     <canvas id="gl-canvas"></canvas>
+    <div id="top" class="hud">
+      <span id="date"></span>
+      <span>
+        <button id="slower">−</button>
+        <span id="rate"></span>
+        <button id="faster">+</button>
+      </span>
+    </div>
     <script>
       const canvas = document.getElementById("gl-canvas");
       const gl = canvas.getContext("webgl2");
+      const dateText = document.getElementById("date");
+      const rateText = document.getElementById("rate");
       const RADIANS_PER_DEGREE = Math.PI / 180;
       const J2000 = Date.UTC(2000, 0, 1, 12);
       const MILLISECONDS_PER_DAY = 864e5;
       const DAYS_PER_YEAR = 365.25;
       const KILOMETERS_PER_ASTRONOMICAL_UNIT = 149597870.7;
       const EARTH_AXIAL_TILT = 23.4393;
+      const RATES = [
+        [1 / 86400, "real time"],
+        [1 / 24, "1 hour/s"],
+        [1, "1 day/s"],
+        [7, "1 week/s"],
+        [30, "1 month/s"],
+        [DAYS_PER_YEAR, "1 year/s"],
+      ];
       const KINDS = ["STARS", "SUN", "PLANET", "EARTH", "CLOUDS", "RING", "GLOW"];
       const header = [
         "#version 300 es",
@@ -176,6 +232,8 @@
 
         return matrix;
       }
+
+      const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
       function mesh(mode, data) {
         const vertexArray = gl.createVertexArray();
@@ -402,10 +460,15 @@
       const ringTexture = loadTexture("saturn_ring_alpha.png");
       const program = gl.createProgram();
       const uniform = (name) => gl.getUniformLocation(program, name);
+      const step = (change) => {
+        rate = clamp(rate + change, 0, RATES.length - 1);
+      };
       let focus = sun;
       let yaw = 0;
       let pitch = 0.5;
       let distance = 6;
+      let paused = false;
+      let rate = 2;
       let lastTime = 0;
       let days = (Date.now() - J2000) / MILLISECONDS_PER_DAY;
 
@@ -432,6 +495,22 @@
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.clearColor(0.02, 0.02, 0.05, 1.0);
 
+      document.getElementById("slower").onclick = () => step(-1);
+      document.getElementById("faster").onclick = () => step(1);
+      window.onclick = () => document.activeElement.blur();
+      window.onkeyup = (event) => {
+        if (event.key === " ") {
+          paused = !paused;
+        }
+
+        if (event.key === "[") {
+          step(-1);
+        }
+
+        if (event.key === "]") {
+          step(1);
+        }
+      };
       window.onresize = () => {
         canvas.width = canvas.clientWidth * devicePixelRatio;
         canvas.height = canvas.clientHeight * devicePixelRatio;
@@ -450,8 +529,15 @@
 
       function frame(time) {
         const deltaTime = Math.min(time - lastTime, 100) / 1000;
-        days += deltaTime;
+
+        days += paused ? 0 : deltaTime * RATES[rate][0];
         lastTime = time;
+        dateText.textContent =
+          new Date(J2000 + days * MILLISECONDS_PER_DAY)
+            .toISOString()
+            .slice(0, 16)
+            .replace("T", " ") + " UTC";
+        rateText.textContent = paused ? "paused" : RATES[rate][1];
 
         for (const body of bodies) {
           body.position = orbitPosition(body.orbit, days / DAYS_PER_YEAR);
