@@ -36,6 +36,10 @@
         top: 12px;
       }
 
+      #bottom {
+        bottom: 12px;
+      }
+
       #date {
         font-variant-numeric: tabular-nums;
       }
@@ -67,6 +71,7 @@
         <button id="faster">+</button>
       </span>
     </div>
+    <div id="bottom" class="hud"></div>
     <script>
       const canvas = document.getElementById("gl-canvas");
       const gl = canvas.getContext("webgl2");
@@ -231,6 +236,14 @@
         matrix[14] = (2 * far * near) / (near - far);
 
         return matrix;
+      }
+
+      function cross(first, second) {
+        return [
+          first[1] * second[2] - first[2] * second[1],
+          first[2] * second[0] - first[0] * second[2],
+          first[0] * second[1] - first[1] * second[0],
+        ];
       }
 
       const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -465,6 +478,7 @@
       };
       const goal = { yaw: 0, pitch: 0.5, distance: 6 };
       let focus = sun;
+      let offset = [0, 0, 0];
       let yaw = 0;
       let pitch = 0.5;
       let distance = 6;
@@ -496,6 +510,30 @@
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.clearColor(0.02, 0.02, 0.05, 1.0);
+
+      for (const body of bodies) {
+        const button = document.createElement("button");
+
+        button.textContent = body.name;
+        button.classList.toggle("active", body === focus);
+        button.onclick = () => {
+          const toSun = body.position.map((value) => -value / (Math.hypot(...body.position) || 1));
+          const pole = orientation(body, days).slice(8, 11);
+          const side = cross(pole, toSun);
+          const eye = toSun.map((value, axis) => value + 0.6 * side[axis] + 0.5 * pole[axis]);
+
+          offset = focus.position.map((value, axis) => value + offset[axis] - body.position[axis]);
+          focus = body;
+          goal.distance = body.radius * 8;
+          goal.pitch = Math.asin(eye[2] / Math.hypot(...eye));
+          goal.yaw = Math.atan2(-eye[0], -eye[1]);
+
+          document.querySelector(".active").classList.remove("active");
+          button.classList.add("active");
+        };
+
+        document.getElementById("bottom").append(button);
+      }
 
       document.getElementById("slower").onclick = () => step(-1);
       document.getElementById("faster").onclick = () => step(1);
@@ -557,12 +595,14 @@
       function frame(time) {
         const deltaTime = Math.min(time - lastTime, 100) / 1000;
         const ease = 1 - Math.exp(-deltaTime * 5);
+        const gap = Math.hypot(...offset);
 
         days += paused ? 0 : deltaTime * RATES[rate][0];
         lastTime = time;
         yaw += Math.atan2(Math.sin(goal.yaw - yaw), Math.cos(goal.yaw - yaw)) * ease;
         pitch += (goal.pitch - pitch) * ease;
-        distance *= (goal.distance / distance) ** ease;
+        distance *= (Math.max(goal.distance, gap * 3) / distance) ** ease;
+        offset = offset.map((value) => value * (1 - ease * Math.min(1, distance / gap)));
         dateText.textContent =
           new Date(J2000 + days * MILLISECONDS_PER_DAY)
             .toISOString()
@@ -584,7 +624,9 @@
           rotationZ(yaw),
         );
         const place = (body, scale = 1) => {
-          const relative = body.position.map((value, axis) => value - focus.position[axis]);
+          const relative = body.position.map(
+            (value, axis) => value - focus.position[axis] - offset[axis],
+          );
           const at = multiply(view, translation(...relative));
           const minRadius =
             ((Math.tan(fieldOfView / 2) * 5) / canvas.clientHeight) *
