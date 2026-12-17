@@ -463,12 +463,14 @@
       const step = (change) => {
         rate = clamp(rate + change, 0, RATES.length - 1);
       };
+      const goal = { yaw: 0, pitch: 0.5, distance: 6 };
       let focus = sun;
       let yaw = 0;
       let pitch = 0.5;
       let distance = 6;
       let paused = false;
       let rate = 2;
+      let drag = null;
       let lastTime = 0;
       let days = (Date.now() - J2000) / MILLISECONDS_PER_DAY;
 
@@ -517,6 +519,31 @@
         gl.viewport(0, 0, canvas.width, canvas.height);
       };
       window.onresize();
+      canvas.onpointerdown = (event) => {
+        if (event.isPrimary) {
+          drag = event;
+        }
+      };
+      canvas.onpointerup = canvas.onpointercancel = () => {
+        drag = null;
+      };
+      canvas.onpointermove = (event) => {
+        if (!drag || !event.isPrimary) {
+          return;
+        }
+
+        goal.yaw += (event.clientX - drag.clientX) * 0.01;
+        goal.pitch = clamp(goal.pitch + (event.clientY - drag.clientY) * 0.01, -1.5, 1.5);
+        drag = event;
+      };
+      canvas.onwheel = (event) => {
+        event.preventDefault();
+        goal.distance = clamp(
+          goal.distance * Math.exp(event.deltaY * 0.002),
+          focus.radius * 1.5,
+          100,
+        );
+      };
 
       function draw(kind, shape, modelView, texture, atmosphere = [0, 0, 0]) {
         gl.uniform1i(uniform("u_kind"), KINDS.indexOf(kind));
@@ -529,9 +556,13 @@
 
       function frame(time) {
         const deltaTime = Math.min(time - lastTime, 100) / 1000;
+        const ease = 1 - Math.exp(-deltaTime * 5);
 
         days += paused ? 0 : deltaTime * RATES[rate][0];
         lastTime = time;
+        yaw += Math.atan2(Math.sin(goal.yaw - yaw), Math.cos(goal.yaw - yaw)) * ease;
+        pitch += (goal.pitch - pitch) * ease;
+        distance *= (goal.distance / distance) ** ease;
         dateText.textContent =
           new Date(J2000 + days * MILLISECONDS_PER_DAY)
             .toISOString()
